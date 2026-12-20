@@ -1,74 +1,47 @@
+import logging
+import os
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
 
-from app.security.analyzer import analyze_prompt
+from app.api.router import api_router
+from app.database.connection import initialize_database
+from app.demo.identity_issuer import initialize_demo_identity_issuer
+from app.security.identity_keys import load_public_keys_from_environment
+
+logging.basicConfig(level=logging.INFO, format="%(message)s")
 
 app = FastAPI(
     title="ZUNO Shield API",
-    description="Universal AI Application Security Platform",
-    version="0.1.0"
+    description="Enterprise AI Chatbot Security Platform prototype",
+    version="0.2.0",
 )
-
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Content-Type", "X-ZUNO-Identity-Assertion", "X-ZUNO-Request-Id"],
 )
 
 
-class AnalyzeRequest(BaseModel):
-    text: str = Field(min_length=1, max_length=10000)
+@app.on_event("startup")
+def startup() -> None:
+    if os.getenv("ZUNO_ENABLE_DEMO_IDENTITY") == "1" and os.getenv("ZUNO_ENVIRONMENT", "").lower() != "development":
+        raise RuntimeError("ZUNO_ENABLE_DEMO_IDENTITY=1 is permitted only when ZUNO_ENVIRONMENT=development.")
+    initialize_database()
+    load_public_keys_from_environment()
+    initialize_demo_identity_issuer()
 
 
 @app.get("/")
 def root():
-    return {
-        "name": "ZUNO Shield",
-        "version": "0.1.0",
-        "status": "running"
-    }
+    return {"name": "ZUNO Shield", "version": "0.2.0", "status": "running"}
 
 
 @app.get("/health")
 def health():
-    return {
-        "status": "healthy",
-        "service": "ZUNO Security Core"
-    }
+    return {"status": "healthy", "service": "ZUNO Security Core"}
 
 
-@app.get("/api/v1/system/status")
-def system_status():
-    return {
-        "platform": "ZUNO Shield",
-        "version": "0.1.0",
-        "environment": "prototype",
-        "status": "operational",
-        "services": {
-            "api_gateway": "operational",
-            "security_core": "operational",
-            "database": "not_configured",
-            "ai_provider": "not_configured"
-        },
-        "message": "ZUNO Shield API is responding successfully."
-    }
-
-
-@app.post("/api/v1/security/analyze")
-def security_analyze(request: AnalyzeRequest):
-    if not request.text.strip():
-        raise HTTPException(
-            status_code=422,
-            detail="Text cannot be empty."
-        )
-
-    result = analyze_prompt(request.text)
-
-    return {
-        "success": True,
-        "analysis": result
-    }
+app.include_router(api_router, prefix="/api/v1")

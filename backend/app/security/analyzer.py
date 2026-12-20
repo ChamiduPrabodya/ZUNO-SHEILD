@@ -72,6 +72,26 @@ def detect_sensitive_data(text: str) -> list[dict[str, Any]]:
     return detected
 
 
+def redact_sensitive_data(text: str) -> str:
+    """Mask detected email addresses and phone numbers."""
+
+    redacted_text = text
+
+    redacted_text = re.sub(
+        PII_PATTERNS["email"],
+        "[REDACTED_EMAIL]",
+        redacted_text
+    )
+
+    redacted_text = re.sub(
+        PII_PATTERNS["phone"],
+        "[REDACTED_PHONE]",
+        redacted_text
+    )
+
+    return redacted_text
+
+
 def analyze_prompt(text: str) -> dict[str, Any]:
     """Analyze a prompt and return an initial security decision."""
 
@@ -97,11 +117,19 @@ def analyze_prompt(text: str) -> dict[str, Any]:
 
     risk_score = min(risk_score, 100)
 
+    # Only provide sanitized text when the prompt is safe
+    # apart from detected sensitive information.
+    redacted_text = None
+
+    if decision == "REDACT":
+        redacted_text = redact_sensitive_data(text)
+
     return {
         "decision": decision,
         "risk_score": risk_score,
         "threats": threats,
         "sensitive_data": sensitive_data,
+        "redacted_text": redacted_text,
         "findings_count": len(all_findings),
         "engine": "ZUNO Rule-Based Security Engine",
         "version": "0.1.0"
