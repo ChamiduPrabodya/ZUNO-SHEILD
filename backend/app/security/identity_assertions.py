@@ -32,14 +32,14 @@ def _required_text(claims: dict, name: str, max_length: int = 200) -> str:
     return value
 
 
-def _reserve_once(issuer: str, token_id: str, chatbot_id: str, request_id: str, now: int) -> None:
+def _reserve_once(organization_id: str, issuer: str, token_id: str, chatbot_id: str, request_id: str, now: int) -> None:
     try:
         with connect() as db:
             db.execute("BEGIN IMMEDIATE")
-            db.execute("DELETE FROM consumed_assertions WHERE consumed_at < ?", (now - MAX_ASSERTION_LIFETIME_SECONDS - CLOCK_SKEW_SECONDS,))
+            db.execute("DELETE FROM consumed_assertions WHERE organization_id=? AND consumed_at < ?", (organization_id, now - MAX_ASSERTION_LIFETIME_SECONDS - CLOCK_SKEW_SECONDS))
             db.execute(
-                "INSERT INTO consumed_assertions (issuer, jti, chatbot_id, request_id, consumed_at) VALUES (?, ?, ?, ?, ?)",
-                (issuer, token_id, chatbot_id, request_id, now),
+                "INSERT INTO consumed_assertions (organization_id, issuer, jti, chatbot_id, request_id, consumed_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (organization_id, issuer, token_id, chatbot_id, request_id, now),
             )
     except sqlite3.IntegrityError as exc:
         raise AssertionReplayError("Identity assertion or request ID has already been used.") from exc
@@ -72,7 +72,7 @@ def verify_identity_assertion(
     kid = _required_text(header, "kid", 100)
     if issuer != chatbot["trusted_issuer"]:
         raise IdentityBindingError("Assertion issuer does not match the registered chatbot.")
-    public_key = get_trusted_public_key(issuer, kid, now)
+    public_key = get_trusted_public_key(chatbot["organization_id"], issuer, kid, now)
     if not public_key:
         raise IdentityVerificationError("Assertion signing key is not trusted or is outside its validity window.")
 
@@ -114,7 +114,7 @@ def verify_identity_assertion(
     if claim_request_id != parsed_request_id:
         raise IdentityBindingError("Assertion is bound to a different request ID.")
 
-    _reserve_once(issuer, token_id, chatbot["id"], parsed_request_id, timestamp)
+    _reserve_once(claim_org, issuer, token_id, chatbot["id"], parsed_request_id, timestamp)
     return VerifiedIdentity(
         issuer=issuer,
         subject=subject,

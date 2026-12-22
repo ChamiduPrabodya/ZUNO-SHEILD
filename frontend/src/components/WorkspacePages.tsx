@@ -85,7 +85,7 @@ function OverviewPage() {
   </div>;
 }
 
-const emptyBot: ChatbotInput = { name: "", organization: "", organization_id: "", trusted_issuer: "urn:zuno:local-demo-university", identity_audience: "urn:zuno:gateway", description: "", environment: "Development", provider: "Mock provider", model: "university-demo-v1", integration_method: "ZUNO Gateway", backend_endpoint: null, status: "active" };
+const emptyBot: ChatbotInput = { name: "", trusted_issuer: "urn:zuno:local-demo-university", identity_audience: "urn:zuno:gateway", description: "", environment: "Development", provider: "Mock provider", model: "university-demo-v1", integration_method: "ZUNO Gateway", backend_endpoint: null, status: "active" };
 
 function ChatbotsPage() {
   const state = useLoad<Chatbot[]>(getChatbots);
@@ -102,13 +102,11 @@ function ChatbotsPage() {
     try { if (editing) await updateChatbot(editing, form); else await createChatbot(form); setForm(emptyBot); setEditing(null); setNotice("Chatbot saved."); await state.refresh(); }
     catch (e) { setNotice(e instanceof Error ? e.message : "Could not save chatbot."); } finally { setBusy(false); }
   }
-  function edit(bot: Chatbot) { setEditing(bot.id); setForm({ name: bot.name, organization: bot.organization, organization_id: bot.organization_id, trusted_issuer: bot.trusted_issuer, identity_audience: bot.identity_audience, description: bot.description, environment: bot.environment, provider: bot.provider, model: bot.model, integration_method: bot.integration_method, backend_endpoint: bot.backend_endpoint, status: bot.status }); }
+  function edit(bot: Chatbot) { setEditing(bot.id); setForm({ name: bot.name, trusted_issuer: bot.trusted_issuer, identity_audience: bot.identity_audience, description: bot.description, environment: bot.environment, provider: bot.provider, model: bot.model, integration_method: bot.integration_method, backend_endpoint: bot.backend_endpoint, status: bot.status }); }
   return <div className="page-content"><PageHeading eyebrow="CHATBOT REGISTRY" title="My Chatbots" description="Register the existing chatbot that will send requests through the ZUNO gateway." />
     <section className="panel workspace-panel"><div className="panel-header"><div><h2>{editing ? "Edit chatbot" : "Register a chatbot"}</h2><p>Provider secrets are not accepted or stored by this prototype.</p></div></div>
       <form className="workspace-form" onSubmit={(e) => void submit(e)}>
         <label>Chatbot name<input required minLength={2} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-        <label>Organization<input required minLength={2} value={form.organization} onChange={(e) => setForm({ ...form, organization: e.target.value })} /></label>
-        <label>Organization ID<input required minLength={2} value={form.organization_id} placeholder="org-university" onChange={(e) => setForm({ ...form, organization_id: e.target.value })} /></label>
         <label>Trusted identity issuer<input required value={form.trusted_issuer} onChange={(e) => setForm({ ...form, trusted_issuer: e.target.value })} /></label>
         <label>Assertion audience<input required value={form.identity_audience} onChange={(e) => setForm({ ...form, identity_audience: e.target.value })} /></label>
         <label>Description<input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
@@ -175,7 +173,7 @@ function SettingsPage() {
   const state = useLoad<Settings>(getSettings); const form = state.data; const [notice, setNotice] = useState("");
   return <div className="page-content"><PageHeading eyebrow="ORGANIZATION" title="Settings" description="Prototype organization and audit configuration. Administrative authentication and user management are not implemented yet." />
     <section className="panel workspace-panel"><LoadState loading={state.loading} error={state.error} onRetry={() => void state.refresh()} />{form && <><div className="workspace-form"><label>Organization name<input value={form.organization_name} onChange={(e) => state.setData({ ...form, organization_name: e.target.value })} /></label><label>Gateway environment<select value={form.gateway_environment} onChange={(e) => state.setData({ ...form, gateway_environment: e.target.value as Settings["gateway_environment"] })}><option>Development</option><option>Staging</option><option>Production</option></select></label><label>Audit retention (days)<input type="number" min={1} max={3650} value={form.audit_retention_days} onChange={(e) => state.setData({ ...form, audit_retention_days: Number(e.target.value) })} /></label></div><p className="settings-note"><ShieldCheck size={17} />{form.credentials_mode}</p><button className="primary-button" onClick={async () => { try { state.setData(await saveSettings(form)); setNotice("Settings saved."); } catch (e) { setNotice(e instanceof Error ? e.message : "Settings save failed."); } }}><Save size={15} /> Save settings</button>{notice && <p className="inline-notice">{notice}</p>}</>}</section>
-    <section className="panel workspace-panel"><h2>Access and secret handling</h2><p>This prototype has no user accounts, API key issuance, or administrative authorization. Do not expose its management APIs to an untrusted network. Real provider credentials belong in a secret manager or backend environment, never in chatbot records.</p></section>
+    <section className="panel workspace-panel"><h2>Access and secret handling</h2><p>Administrator access is enforced by organization-scoped backend roles. Provider credentials are not accepted or stored by this prototype; production credentials should be held in a managed secret store.</p></section>
   </div>;
 }
 

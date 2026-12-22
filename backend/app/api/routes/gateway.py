@@ -2,7 +2,7 @@ from fastapi import APIRouter, Header, HTTPException
 
 from app.database.schemas import GatewayRequest
 from app.security.identity_assertions import AssertionReplayError, IdentityBindingError, IdentityVerificationError, verify_identity_assertion
-from app.services.chatbot_service import get_chatbot
+from app.database.repositories import get_gateway_chatbot
 from app.services.gateway_service import process_gateway_request
 
 router = APIRouter(prefix="/gateway", tags=["gateway"])
@@ -15,7 +15,7 @@ def gateway_chat(
     identity_assertion: str | None = Header(default=None, alias="X-ZUNO-Identity-Assertion"),
     request_id: str | None = Header(default=None, alias="X-ZUNO-Request-Id"),
 ):
-    chatbot = get_chatbot(chatbot_id)
+    chatbot = get_gateway_chatbot(chatbot_id)
     if not chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found.")
     if not identity_assertion or not request_id:

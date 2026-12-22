@@ -1,7 +1,9 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from app.database.connection import connect
+from app.api.dependencies import tenant_roles
+from app.security.identity_context import AdminPrincipal
+from app.services.organization_service import get_settings, save_settings
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 
@@ -13,18 +15,12 @@ class SettingsInput(BaseModel):
 
 
 @router.get("")
-def get_settings():
-    with connect() as db:
-        rows = dict(db.execute("SELECT key, value FROM settings").fetchall())
-    return {"organization_name": rows.get("organization_name", "ZUNO Demo University"),
-            "audit_retention_days": int(rows.get("audit_retention_days", "30")),
-            "gateway_environment": rows.get("gateway_environment", "Development"),
-            "credentials_mode": "Backend-managed; no provider credentials are stored by this prototype."}
+def read_settings(admin: AdminPrincipal = Depends(tenant_roles("organization_owner", "security_administrator", "viewer"))):
+    return {**get_settings(admin.organization_id), "credentials_mode": "Backend-managed; no provider credentials are stored by this prototype."}
 
 
 @router.put("")
-def update_settings(payload: SettingsInput):
-    with connect() as db:
-        for key, value in payload.model_dump().items():
-            db.execute("INSERT OR REPLACE INTO settings VALUES (?, ?)", (key, str(value)))
-    return get_settings()
+def update_settings(payload: SettingsInput,
+                    admin: AdminPrincipal = Depends(tenant_roles("organization_owner", "security_administrator"))):
+    save_settings(admin.organization_id, payload.organization_name, payload.audit_retention_days, payload.gateway_environment)
+    return read_settings(admin)

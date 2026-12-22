@@ -8,7 +8,6 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from app.database.schemas import DemoIdentityRequest
 from app.demo.university_data import STUDENTS
-from app.database.connection import connect
 from app.security.identity_keys import register_public_key
 
 DEMO_ISSUER = "urn:zuno:local-demo-university"
@@ -24,17 +23,8 @@ def initialize_demo_identity_issuer() -> None:
     global _private_key, _key_id
     if not development_identity_enabled():
         return
-    with connect() as db:
-        db.execute("UPDATE trusted_identity_keys SET revoked=1 WHERE issuer=? AND source='development'", (DEMO_ISSUER,))
     _private_key = Ed25519PrivateKey.generate()
     _key_id = f"dev-{uuid.uuid4().hex[:12]}"
-    public_pem = _private_key.public_key().public_bytes(
-        encoding=serialization.Encoding.PEM,
-        format=serialization.PublicFormat.SubjectPublicKeyInfo,
-    ).decode("ascii")
-    register_public_key(DEMO_ISSUER, _key_id, public_pem, source="development")
-
-
 def issue_demo_assertion(chatbot: dict, payload: DemoIdentityRequest) -> dict:
     if not development_identity_enabled() or _private_key is None or _key_id is None:
         raise RuntimeError("The development identity issuer is disabled.")
@@ -42,6 +32,12 @@ def issue_demo_assertion(chatbot: dict, payload: DemoIdentityRequest) -> dict:
         raise ValueError("Unknown synthetic student ID.")
     if chatbot.get("trusted_issuer") != DEMO_ISSUER:
         raise ValueError("Chatbot is not configured for the local demo issuer.")
+    public_pem = _private_key.public_key().public_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo,
+    ).decode("ascii")
+    register_public_key(chatbot["organization_id"], DEMO_ISSUER, _key_id, public_pem,
+                        active_until=int(time.time()) + 120, source="development")
     request_id = str(uuid.UUID(payload.request_id))
     issued_at = int(time.time())
     claims = {

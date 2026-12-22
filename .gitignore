@@ -10,3 +10,4 @@ dist/
 .dev-keys/
 *_private*.pem
 .venv/
+backend/backups/

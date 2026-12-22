@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from app.api.routes import audit_logs, chatbots, dev_identity, gateway, integrations, monitoring, policies, settings
+from app.api.routes import audit_logs, auth, chatbots, dev_identity, gateway, identity_keys, integrations, monitoring, organizations, policies, settings
 from app.security.analyzer import analyze_prompt
 from app.security.validator import validate_dataset
 
@@ -10,6 +10,9 @@ class AnalyzeRequest(BaseModel):
     text: str = Field(min_length=1, max_length=10000)
 
 api_router = APIRouter()
+api_router.include_router(auth.router)
+api_router.include_router(organizations.router)
+api_router.include_router(identity_keys.router)
 api_router.include_router(chatbots.router)
 api_router.include_router(gateway.router)
 api_router.include_router(dev_identity.router)

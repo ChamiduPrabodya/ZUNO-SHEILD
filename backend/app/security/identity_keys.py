@@ -9,6 +9,7 @@ from app.database.connection import connect
 
 
 def register_public_key(
+    organization_id: str,
     issuer: str,
     kid: str,
     public_key_pem: str,
@@ -30,30 +31,30 @@ def register_public_key(
         raise ValueError("active_until must be an integer Unix timestamp.")
     with connect() as db:
         db.execute(
-            "INSERT INTO trusted_identity_keys (issuer, kid, public_key_pem, active_from, active_until, revoked, source) "
-            "VALUES (?, ?, ?, ?, ?, 0, ?) ON CONFLICT(issuer, kid) DO UPDATE SET "
+            "INSERT INTO trusted_identity_keys (organization_id, issuer, kid, public_key_pem, active_from, active_until, revoked, source) "
+            "VALUES (?, ?, ?, ?, ?, ?, 0, ?) ON CONFLICT(organization_id, issuer, kid) DO UPDATE SET "
             "public_key_pem=excluded.public_key_pem, active_from=excluded.active_from, "
             "active_until=excluded.active_until, revoked=0, source=excluded.source",
-            (issuer, kid, public_key_pem, active_from if active_from is not None else int(time()) - 5, active_until, source),
+            (organization_id, issuer, kid, public_key_pem, active_from if active_from is not None else int(time()) - 5, active_until, source),
         )
 
 
-def revoke_public_key(issuer: str, kid: str) -> bool:
+def revoke_public_key(organization_id: str, issuer: str, kid: str) -> bool:
     with connect() as db:
         result = db.execute(
-            "UPDATE trusted_identity_keys SET revoked=1 WHERE issuer=? AND kid=?",
-            (issuer, kid),
+            "UPDATE trusted_identity_keys SET revoked=1 WHERE organization_id=? AND issuer=? AND kid=?",
+            (organization_id, issuer, kid),
         )
     return result.rowcount == 1
 
 
-def get_trusted_public_key(issuer: str, kid: str, now: int | None = None) -> str | None:
+def get_trusted_public_key(organization_id: str, issuer: str, kid: str, now: int | None = None) -> str | None:
     timestamp = now or int(time())
     with connect() as db:
         row = db.execute(
-            "SELECT public_key_pem FROM trusted_identity_keys WHERE issuer=? AND kid=? "
+            "SELECT public_key_pem FROM trusted_identity_keys WHERE organization_id=? AND issuer=? AND kid=? "
             "AND revoked=0 AND active_from<=? AND (active_until IS NULL OR active_until>=?)",
-            (issuer, kid, timestamp, timestamp),
+            (organization_id, issuer, kid, timestamp, timestamp),
         ).fetchone()
     return row[0] if row else None
 
@@ -76,7 +77,11 @@ def load_public_keys_from_environment() -> int:
         issuer, kid, public_key_pem = entry.get("issuer"), entry.get("kid"), entry.get("public_key_pem")
         if not all(isinstance(value, str) and value.strip() for value in (issuer, kid, public_key_pem)):
             raise ValueError("Each trusted key requires issuer, kid and public_key_pem strings.")
+        organization_id = entry.get("organization_id")
+        if not isinstance(organization_id, str) or not organization_id.strip():
+            raise ValueError("Each trusted key requires organization_id.")
         register_public_key(
+            organization_id,
             issuer,
             kid,
             public_key_pem.replace("\\n", "\n"),

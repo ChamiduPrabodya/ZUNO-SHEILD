@@ -1128,3 +1128,25 @@ tbody tr:last-child td {
   padding: 9px 12px;
   border-radius: 8px;
 }
+.login-shell { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #0b0e15; color: #eef2ff; }
+.login-card { width: min(100%, 420px); padding: 32px; display: grid; gap: 16px; border: 1px solid #2b3244; border-radius: 18px; background: #111622; box-shadow: 0 24px 80px #0006; }
+.login-card h1 { margin: 4px 0 0; font-size: 24px; }
+.login-card p { margin: 0; color: #a5adbd; line-height: 1.5; }
+.login-card label { display: grid; gap: 7px; color: #cbd2df; font-size: 13px; }
+.login-card input { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid #343d51; border-radius: 9px; background: #0c111b; color: #fff; }
+.login-card > button { border: 0; border-radius: 9px; padding: 12px; background: #73e2b4; color: #09120f; font-weight: 700; cursor: pointer; }
+.login-card > button:disabled { opacity: .65; cursor: wait; }
+.login-card .login-error { color: #ff9c9c; }
+.sidebar-user { width: 100%; text-align: left; cursor: pointer; }
+.platform-admin-shell { min-height: 100vh; background: #0b0e15; color: #eef2ff; }
+.platform-admin-header { min-height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0 5vw; border-bottom: 1px solid #252b3a; background: #101521; }
+.platform-admin-account { display: flex; align-items: center; gap: 16px; color: #c3cada; font-size: 13px; }
+.platform-admin-content { max-width: 1100px; margin: 0 auto; padding: 38px 24px 64px; }
+.platform-admin-form { display: flex; align-items: end; flex-wrap: wrap; gap: 14px; }
+.platform-admin-form label { display: grid; flex: 1 1 220px; gap: 7px; color: #cbd2df; font-size: 13px; }
+.platform-admin-form input { box-sizing: border-box; width: 100%; padding: 11px 12px; border: 1px solid #343d51; border-radius: 9px; background: #0c111b; color: #fff; }
+.organization-status { display: flex; align-items: center; gap: 10px; }
+.status-pill { padding: 5px 9px; border-radius: 99px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.status-pill.active { color: #88efbb; background: #143b2b; }
+.status-pill.suspended { color: #ffb1a6; background: #49231f; }
+@media (max-width: 640px) { .platform-admin-header { align-items: flex-start; flex-direction: column; padding: 18px 20px; } .platform-admin-account { width: 100%; justify-content: space-between; } .platform-admin-content { padding: 24px 16px; } }

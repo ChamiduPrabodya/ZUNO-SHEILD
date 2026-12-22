@@ -15,3 +15,11 @@ class VerifiedIdentity:
     token_id: str
     request_id: str
     key_id: str
+
+
+@dataclass(frozen=True, slots=True)
+class AdminPrincipal:
+    administrator_id: str
+    email: str
+    organization_id: str | None
+    role: str

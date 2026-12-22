@@ -2,6 +2,18 @@
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
 
+let sessionToken: string | null = null;
+export function setSessionToken(token: string | null) { sessionToken = token; }
+export interface SessionAdministrator { id: string; organization_id: string | null; email: string; role: string; status: string; created_at: string; }
+export async function login(email: string, password: string): Promise<SessionAdministrator> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/auth/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) });
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(body?.detail || `Sign in failed: ${response.status}`);
+  setSessionToken(body.access_token);
+  return body.administrator;
+}
+export const logout = () => setSessionToken(null);
+
 export interface SystemStatus {
   platform: string;
   version: string;
@@ -82,7 +94,7 @@ export async function analyzeSecurity(
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", Accept: "application/json", ...init?.headers },
+    headers: { "Content-Type": "application/json", Accept: "application/json", ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}), ...init?.headers },
   });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
@@ -111,7 +123,7 @@ export interface Chatbot {
   request_count: number;
 }
 
-export type ChatbotInput = Omit<Chatbot, "id" | "created_at" | "integration_status" | "request_count">;
+export type ChatbotInput = Omit<Chatbot, "id" | "created_at" | "integration_status" | "request_count" | "organization" | "organization_id">;
 export type Decision = "ALLOW" | "BLOCK" | "REDACT" | "REVIEW";
 
 export interface SecurityEvent {
@@ -181,6 +193,19 @@ export interface Settings {
   gateway_environment: "Development" | "Staging" | "Production";
   credentials_mode: string;
 }
+
+export interface Organization {
+  id: string;
+  name: string;
+  slug: string;
+  status: "active" | "suspended";
+  created_at: string;
+}
+
+export const getOrganizations = () => request<Organization[]>("/api/v1/organizations");
+export const createOrganization = (name: string, slug: string) => request<Organization>("/api/v1/organizations", { method: "POST", body: JSON.stringify({ name, slug }) });
+export const setOrganizationStatus = (id: string, status: Organization["status"]) => request<Organization>(`/api/v1/organizations/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) });
+export const createOrganizationOwner = (id: string, email: string, password: string) => request<SessionAdministrator>(`/api/v1/organizations/${id}/administrators`, { method: "POST", body: JSON.stringify({ email, password, role: "organization_owner" }) });
 
 export const getChatbots = () => request<Chatbot[]>("/api/v1/chatbots");
 export const createChatbot = (value: ChatbotInput) => request<Chatbot>("/api/v1/chatbots", { method: "POST", body: JSON.stringify(value) });
